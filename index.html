@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a101b">
+  <meta name="description" content="按月回看各地代表性股指的累计涨跌与排名变化。">
+  <title>全球股市涨跌榜 · Market Atlas</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="markets.js" defer></script>
+  <script src="dashboard.js" defer></script>
+</head>
+<body>
+  <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="icon-atlas" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.5 4 5.5 4 9s-1.4 6.5-4 9c-2.6-2.5-4-5.5-4-9s1.4-6.5 4-9Z"/></symbol>
+    <symbol id="icon-download" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></symbol>
+    <symbol id="icon-calendar" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M4 10h16M8 4v4m8-4v4m-8 6h2m4 0h2m-8 3h2"/></symbol>
+    <symbol id="icon-award" viewBox="0 0 24 24"><path d="M8 4h8v6a4 4 0 0 1-8 0V4ZM8 6H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4m-4 2v5m-4 1h8"/></symbol>
+    <symbol id="icon-trend" viewBox="0 0 24 24"><path d="m3 17 6-6 4 4 8-8m-6 0h6v6"/></symbol>
+    <symbol id="icon-layers" viewBox="0 0 24 24"><path d="m12 4 9 5-9 5-9-5 9-5ZM3 13l9 5 9-5M3 17l9 5 9-5"/></symbol>
+    <symbol id="icon-play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M8 5.5v13l11-6.5z"/></symbol>
+    <symbol id="icon-pause" viewBox="0 0 24 24"><path d="M9 6v12m6-12v12" stroke-width="2.6"/></symbol>
+    <symbol id="icon-reset" viewBox="0 0 24 24"><path d="M5 10a7 7 0 1 1 .5 6M5 5v5h5"/></symbol>
+    <symbol id="icon-chart" viewBox="0 0 24 24"><path d="M4 4v16h16M8 14h9m-9-5h12m-12 9h5"/></symbol>
+    <symbol id="icon-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+  </svg>
+
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="#overview">
+        <span class="brand-mark"><svg class="icon"><use href="#icon-atlas"/></svg></span>
+        Market Atlas
+      </a>
+      <nav class="main-nav" aria-label="页面导航">
+        <a class="active" href="#overview">市场概览</a>
+        <a href="#data">数据明细</a>
+      </nav>
+      <button class="button button-outline" id="download" type="button">
+        <svg class="icon" aria-hidden="true"><use href="#icon-download"/></svg><span>导出 CSV</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="shell" id="overview">
+    <section class="hero" aria-labelledby="title">
+      <canvas id="globe" class="globe" aria-hidden="true"></canvas>
+      <div class="hero-copy">
+        <h1 id="title">全球股市涨跌榜<span>.</span></h1>
+        <p>回看过去五年，比较 8 个代表性市场的涨跌与排名变化。</p>
+      </div>
+      <div class="date-chip">
+        <span class="date-icon"><svg class="icon" aria-hidden="true"><use href="#icon-calendar"/></svg></span>
+        <span><span class="date-label">数据截至</span><time id="snapshot-date"></time></span>
+      </div>
+    </section>
+
+    <section class="metrics" aria-label="所选月份市场摘要">
+      <article class="panel metric">
+        <span class="metric-icon trophy"><svg class="icon" aria-hidden="true"><use href="#icon-award"/></svg></span>
+        <div><h2>区间领先</h2><div class="metric-value"><span id="leader-return"></span><span id="leader-name" class="metric-note"></span></div></div>
+      </article>
+      <article class="panel metric">
+        <span class="metric-icon median"><svg class="icon" aria-hidden="true"><use href="#icon-trend"/></svg></span>
+        <div><h2>涨跌幅中位数</h2><div class="metric-value"><span id="market-median"></span></div></div>
+      </article>
+      <article class="panel metric">
+        <span class="metric-icon breadth"><svg class="icon" aria-hidden="true"><use href="#icon-layers"/></svg></span>
+        <div><h2>上涨市场</h2><div class="metric-value"><span id="gainers"></span><span class="metric-note" id="market-count"></span></div></div>
+      </article>
+    </section>
+
+    <div class="board">
+      <section class="panel ranking" aria-labelledby="ranking-title">
+        <div class="ranking-head">
+          <div>
+            <h2 id="ranking-title">累计涨跌排名</h2>
+            <p id="ranking-context" class="subtle"></p>
+          </div>
+          <div class="filter-buttons">
+            <div class="segments" role="group" aria-label="比较区间">
+              <button type="button" data-months="12" aria-pressed="false">1 年</button>
+              <button type="button" data-months="36" aria-pressed="false">3 年</button>
+              <button type="button" data-months="60" aria-pressed="true">5 年</button>
+            </div>
+            <label class="select-wrap">
+              <select id="region" aria-label="筛选市场地区">
+                <option value="all">全部市场</option>
+                <option value="asia">亚太</option>
+                <option value="europe">欧洲</option>
+                <option value="americas">美洲</option>
+              </select>
+              <svg class="icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
+            </label>
+          </div>
+        </div>
+
+        <div class="timeline">
+          <button type="button" class="button playback" id="playback" aria-label="播放排名变化">
+            <svg class="icon" aria-hidden="true"><use href="#icon-play"/></svg><span>播放</span>
+          </button>
+          <button type="button" class="reset" id="reset" aria-label="回到起点" title="回到起点">
+            <svg class="icon" aria-hidden="true"><use href="#icon-reset"/></svg>
+          </button>
+          <div class="scrubber">
+            <input type="range" id="scrub" step="1" aria-label="月份时间轴">
+            <div class="range-labels"><span id="first-month"></span><span id="last-month"></span></div>
+          </div>
+          <output id="cursor-month" for="scrub" aria-live="off"></output>
+        </div>
+
+        <div class="chart" id="chart">
+          <div class="chart-head">
+            <span>市场 / 指数</span>
+            <div class="axis" id="axis" aria-hidden="true"></div>
+            <span class="chart-return">累计涨跌</span>
+          </div>
+          <div class="chart-body" id="chart-body">
+            <div class="grid" id="grid" aria-hidden="true"></div>
+            <ol class="race" id="race" aria-label="按累计涨跌幅排序的市场"></ol>
+          </div>
+        </div>
+      </section>
+
+      <aside class="panel detail" aria-labelledby="detail-title">
+        <header class="detail-head">
+          <h2 id="detail-title">市场详情</h2>
+          <span class="detail-heading-icon"><svg class="icon" aria-hidden="true"><use href="#icon-chart"/></svg></span>
+        </header>
+        <div class="detail-market">
+          <span class="detail-flag" id="detail-flag" aria-hidden="true"></span>
+          <div><h3 id="detail-name"></h3><p id="detail-index" class="subtle"></p></div>
+        </div>
+        <div class="detail-value" id="detail-return"></div>
+        <p class="subtle" id="detail-period"></p>
+        <div class="spark">
+          <canvas role="img" id="sparkline"></canvas>
+          <div class="spark-labels"><span id="spark-start"></span><span id="spark-end"></span></div>
+        </div>
+        <dl class="detail-stats">
+          <div><dt>当前排名</dt><dd id="detail-rank"></dd></div>
+          <div><dt>月末点位</dt><dd id="detail-close"></dd></div>
+          <div><dt>当月涨跌</dt><dd id="detail-month-return"></dd></div>
+        </dl>
+        <p class="detail-hint">点击榜单中的市场查看走势。</p>
+      </aside>
+    </div>
+
+    <section class="panel data-panel" id="data" aria-labelledby="data-title">
+      <div class="data-head">
+        <div><h2 id="data-title">数据明细</h2><p id="data-caption" class="subtle"></p></div>
+        <a href="#method" class="inline-link">数据口径</a>
+      </div>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="股指数据明细表">
+        <table>
+          <thead><tr><th scope="col">排名</th><th scope="col">市场</th><th scope="col">代表指数</th><th scope="col">基准点位</th><th scope="col">月末点位</th><th scope="col">当月涨跌</th><th scope="col">累计涨跌</th></tr></thead>
+          <tbody id="table-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer id="method" class="site-footer">
+      <h2>数据口径</h2>
+      <p id="methodology"></p>
+      <p id="sources"></p>
+    </footer>
+    <noscript><p class="noscript">请启用 JavaScript 以查看动态排名。</p></noscript>
+    <div class="sr-only" id="announcement" aria-live="polite"></div>
+  </main>
+</body>
+</html>
