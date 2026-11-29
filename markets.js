@@ -640,8 +640,105 @@ window.MARKET_ATLAS = {
       ]
     }
   ],
-  "updated": "2026-11-26",
-  "methodology": "选取 8 个市场各 1 个代表性价格指数，使用表 30 公布的本币月末点位。累计涨跌 =（所选月末点位 ÷ 基准月末点位 − 1）× 100%。结果未年化，不含股息再投资和汇率变动。原始资料由金融监督管理委员会证券期货局（2022–2026），《证券暨期货市场重要指标》表 30〈世界主要证券市场股价指数比较（月末）〉提供，依政府资料开放授权条款第 1 版公开。本页选取指数、整理月份并据此计算涨跌。",
+  "fiveYear": {
+    "start": "2021-10",
+    "end": "2026-10",
+    "additionalMarkets": [
+      {
+        "name": "印度",
+        "flag": "🇮🇳",
+        "index": "NIFTY 50",
+        "code": "NIFTY 50",
+        "currency": "INR",
+        "region": "asia",
+        "total": 30.45,
+        "sourceUrls": [
+          "https://nsearchives.nseindia.com/content/indices/ind_close_all_29102021.csv",
+          "https://nsearchives.nseindia.com/content/indices/ind_close_all_30102026.csv"
+        ]
+      },
+      {
+        "name": "越南",
+        "flag": "🇻🇳",
+        "index": "VN-Index",
+        "code": "VNINDEX",
+        "currency": "VND",
+        "region": "asia",
+        "total": 20.59,
+        "sourceUrls": [
+          "https://vov.gov.vn/vn-index-khep-lai-tuan-vuot-dinh-lich-su-voi-1444-diem-dtnew-317519",
+          "https://ssc.gov.vn/webcenter/portal/ubck/pages_r/l/chitit?dDocName=APPSSCGOVVN1620174879"
+        ]
+      },
+      {
+        "name": "泰国",
+        "flag": "🇹🇭",
+        "index": "SET 指数",
+        "code": "SET",
+        "currency": "THB",
+        "region": "asia",
+        "total": -6.46,
+        "sourceUrls": [
+          "https://media.set.or.th/common/research/2.pdf",
+          "https://media.set.or.th/set/Documents/2026/Nov/Presentation-%E0%B8%AA%E0%B8%A3%E0%B8%B8%E0%B8%9B%E0%B8%A0%E0%B8%B2%E0%B8%A7%E0%B8%B0-%E0%B8%95.%E0%B8%84.-2569.pdf"
+        ]
+      },
+      {
+        "name": "土耳其",
+        "flag": "🇹🇷",
+        "index": "BIST 100",
+        "code": "XU100",
+        "currency": "TRY",
+        "region": "middle-east",
+        "total": 606.92,
+        "sourceUrls": [
+          "https://m.aa.com.tr/tr/ekonomi/borsa-gunu-yukselisle-tamamladi/2405513",
+          "https://www.bmd.com.tr/application/files/8317/9337/3102/Haftalik_Bulten_30.10.2026.pdf"
+        ]
+      },
+      {
+        "name": "德国",
+        "flag": "🇩🇪",
+        "index": "DAX 价格指数",
+        "code": "DAXK",
+        "currency": "EUR",
+        "region": "europe",
+        "total": 42.15,
+        "sourceUrls": [
+          "https://www.bundesbank.de/resource/blob/885176/59e780ab45387e38affcaa41ee5a91e5/mL/2022-02-08-11-37-06-kapitalmarktkennzahlen-data.pdf",
+          "https://stoxx.com/index/DAXK/"
+        ]
+      },
+      {
+        "name": "俄罗斯",
+        "flag": "🇷🇺",
+        "index": "MOEX 俄罗斯指数",
+        "code": "IMOEX",
+        "currency": "RUB",
+        "region": "europe",
+        "total": -39.54,
+        "sourceUrls": [
+          "https://www.moex.com/files/4hpxcq40jpfjx1qjrme2tgad4y",
+          "https://kase.kz/uploads/kase_weekly_271026_301026_kaz_a3219ff25a.pdf"
+        ]
+      },
+      {
+        "name": "伊朗",
+        "flag": "🇮🇷",
+        "index": "德黑兰市值加权价格指数",
+        "code": "TEPIX",
+        "currency": "IRR",
+        "region": "middle-east",
+        "total": 289.27,
+        "sourceUrls": [
+          "https://bourseeye.com/indices/1474/شاخص-قیمت-وزنی-ارزشی-بورس/history?year=1400",
+          "https://bourseeye.com/indices/1474/شاخص-قیمت-وزنی-ارزشی-بورس/history?year=1405"
+        ]
+      }
+    ]
+  },
+  "updated": "2026-11-29",
+  "methodology": "每个市场选取 1 个代表性价格指数。累计涨跌 =（截止月末点位 ÷ 基准月末点位 − 1）× 100%。按指数的本币月末收盘计算，未年化，未计入股息再投资和汇率变动。五年总榜涵盖 15 个市场，各市场出处见榜单详情。月度回放涵盖 8 个市场，原始月末点位由金融监督管理委员会证券期货局（2022–2026）《证券暨期货市场重要指标》表 30 提供，依政府资料开放授权条款第 1 版公开。本页选取指数、整理月份并据此计算涨跌。",
   "sources": [
     {
       "name": "证券期货局原始月报（表 30）",

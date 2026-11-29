@@ -1,10 +1,12 @@
 "use strict";
 
-const { months, markets, sources, methodology, updated, attribution, licenseUrl } = window.MARKET_ATLAS;
+const { months, markets, fiveYear, sources, methodology, updated, attribution, licenseUrl } = window.MARKET_ATLAS;
 const last = months.length - 1;
 // The snapshot keeps one extra closing value for the first month's return.
 const previous = 1;
-const state = { start: Math.max(0, last - 60), month: last, region: "all", selected: null, timer: null };
+const allMarkets = markets.concat(fiveYear.additionalMarkets);
+const fiveYearPeriod = { start: months.indexOf(fiveYear.start), month: months.indexOf(fiveYear.end) };
+const state = { view: "fiveYear", start: Math.max(0, last - 60), month: last, region: "all", selected: null, timer: null };
 const nodes = new Map();
 const byId = (id) => document.getElementById(id);
 const text = (id, value) => { byId(id).textContent = value; };
@@ -29,6 +31,9 @@ const playback = byId("playback");
 const spark = byId("sparkline");
 const detail = byId("detail-title").closest(".detail");
 const periodButtons = [...document.querySelectorAll("[data-months]")];
+const viewButtons = [...document.querySelectorAll("[data-view]")];
+const monthlyColumns = [...document.querySelectorAll("[data-monthly-column]")];
+const region = byId("region");
 
 function setChange(id, value) {
   const element = byId(id);
@@ -38,19 +43,30 @@ function setChange(id, value) {
 }
 
 function visibleMarkets() {
-  return markets.filter((market) => state.region === "all" || market.region === state.region);
+  const pool = state.view === "monthly" ? markets : allMarkets;
+  return pool.filter((market) => state.region === "all" || market.region === state.region);
 }
 
-function readMarket(market) {
-  const currentIndex = state.month + previous;
-  const baseline = market.closes[state.start + previous];
+function readMarket(market, start, month) {
+  if (!market.closes) return { ...market };
+  const currentIndex = month + previous;
+  const baseline = market.closes[start + previous];
   const close = market.closes[currentIndex];
   const prior = market.closes[currentIndex - 1];
   return { ...market, baseline, close, total: change(baseline, close), monthly: prior ? change(prior, close) : null };
 }
 
+function rankedMarkets({ start, month }) {
+  const rows = visibleMarkets().map((market) => readMarket(market, start, month)).sort((a, b) => b.total - a.total);
+  rows.forEach((market, index) => {
+    const prior = rows[index - 1];
+    market.rank = prior?.total === market.total ? prior.rank : index + 1;
+  });
+  return rows;
+}
+
 function buildRows() {
-  for (const market of markets) {
+  for (const market of allMarkets) {
     const row = document.createElement("li");
     row.innerHTML = `
       <button type="button" class="row-button" aria-pressed="false">
@@ -162,9 +178,9 @@ function canvasContext(canvas) {
   return { ctx, width, height };
 }
 
-function drawSpark(market) {
+function drawSpark(market, { start, month }) {
   const { ctx, width, height } = canvasContext(spark);
-  const values = market.closes.slice(state.start + previous, state.month + previous + 1).map((close) => change(market.baseline, close));
+  const values = market.closes.slice(start + previous, month + previous + 1).map((close) => change(market.baseline, close));
   const min = Math.min(0, ...values);
   const max = Math.max(0, ...values);
   const span = Math.max(max - min, 1);
@@ -205,65 +221,98 @@ function drawSpark(market) {
   ctx.arc(endX, endY, 3, 0, 2 * Math.PI);
   ctx.fillStyle = ctx.strokeStyle;
   ctx.fill();
-  spark.setAttribute("aria-label", `${market.index}自${monthLabel(months[state.start])}至${monthLabel(months[state.month])}的月度累计走势，累计${formatter(market.total)}`);
+  spark.setAttribute("aria-label", `${market.index}自${monthLabel(months[start])}至${monthLabel(months[month])}的月度累计走势，累计${formatter(market.total)}`);
 }
 
-function renderDetail(market) {
+function sourceLink(label, url) {
+  const link = document.createElement("a");
+  link.textContent = label;
+  link.href = url;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  return link;
+}
+
+function renderDetail(market, period) {
+  const startMonth = compactMonth(months[period.start]);
+  const endMonth = compactMonth(months[period.month]);
   text("detail-flag", market.flag);
   byId("detail-flag").classList.toggle("market-code-icon", /^[A-Z]{2}$/.test(market.flag));
   text("detail-name", market.name);
   text("detail-index", `${market.index} · ${market.currency}`);
   setChange("detail-return", market.total);
-  text("detail-period", `${compactMonth(months[state.start])} – ${compactMonth(months[state.month])} 累计涨跌`);
-  text("spark-start", compactMonth(months[state.start]));
-  text("spark-end", compactMonth(months[state.month]));
+  text("detail-period", `${startMonth} – ${endMonth} 累计涨跌`);
   text("detail-rank", `第 ${market.rank} 名`);
-  text("detail-close", number.format(market.close));
-  setChange("detail-month-return", market.monthly);
-  drawSpark(market);
+  const hasHistory = Boolean(market.closes);
+  byId("spark").hidden = !hasHistory;
+  byId("detail-close-row").hidden = !hasHistory;
+  byId("detail-month-row").hidden = !hasHistory;
+  if (hasHistory) {
+    text("spark-start", startMonth);
+    text("spark-end", endMonth);
+    text("detail-close", number.format(market.close));
+    setChange("detail-month-return", market.monthly);
+    drawSpark(market, period);
+  }
+  const detailSources = byId("detail-sources");
+  if (detailSources.dataset.market !== market.code) {
+    detailSources.dataset.market = market.code;
+    if (market.sourceUrls) {
+      const [startUrl, endUrl] = market.sourceUrls;
+      detailSources.replaceChildren(sourceLink("基准月来源", startUrl), " · ", sourceLink("截止月来源", endUrl));
+    } else {
+      detailSources.replaceChildren(sourceLink(sources[0].name, sources[0].url));
+    }
+  }
 }
 
-function renderTable(rows) {
+function renderTable(rows, period, monthly) {
   const fragment = document.createDocumentFragment();
   rows.forEach((market) => {
     const row = document.createElement("tr");
-    const cells = [
-      market.rank, `${market.flag} ${market.name}`, market.index,
-      number.format(market.baseline), number.format(market.close), formatter(market.monthly), formatter(market.total),
-    ];
-    cells.forEach((value, i) => {
-      const cell = row.insertCell();
-      cell.textContent = value;
-      if (i === 5) cell.className = sign(market.monthly);
-      if (i === 6) cell.className = sign(market.total);
-    });
+    row.insertCell().textContent = market.rank;
+    row.insertCell().textContent = `${market.flag} ${market.name}`;
+    row.insertCell().textContent = market.index;
+    if (monthly) {
+      row.insertCell().textContent = number.format(market.baseline);
+      row.insertCell().textContent = number.format(market.close);
+      const monthlyCell = row.insertCell();
+      monthlyCell.textContent = formatter(market.monthly);
+      monthlyCell.className = sign(market.monthly);
+    }
+    const totalCell = row.insertCell();
+    totalCell.textContent = formatter(market.total);
+    totalCell.className = sign(market.total);
     fragment.append(row);
   });
   byId("table-body").replaceChildren(fragment);
-  text("data-caption", `${monthLabel(months[state.month])}末 · ${rows.length} 个市场`);
+  const interval = monthly ? `${monthLabel(months[period.month])}末` : `${fiveYear.start} 至 ${fiveYear.end}`;
+  text("data-caption", `${interval} · ${rows.length} 个市场`);
 }
 
 function render() {
-  const rows = visibleMarkets().map(readMarket).sort((a, b) => b.total - a.total);
-  rows.forEach((market, index) => {
-    const prior = rows[index - 1];
-    market.rank = prior?.total === market.total ? prior.rank : index + 1;
-  });
+  const monthly = state.view === "monthly";
+  const period = monthly ? state : fiveYearPeriod;
+  const rows = rankedMarkets(period);
   const selected = rows.find(({ code }) => code === state.selected) || rows[0];
-  const month = months[state.month];
-  text("first-month", compactMonth(months[state.start]));
-  text("last-month", compactMonth(months[last]));
-  text("cursor-month", compactMonth(month));
-  text("ranking-context", `基准 ${compactMonth(months[state.start])} · 本币 · 月末收盘`);
-  slider.min = state.start;
-  slider.max = last;
-  slider.value = state.month;
-  slider.setAttribute("aria-valuetext", monthLabel(month));
-  slider.style.setProperty("--progress", `${100 * (state.month - state.start) / Math.max(1, last - state.start)}%`);
+  const startMonth = compactMonth(months[period.start]);
+  const month = months[period.month];
+  const endMonth = compactMonth(month);
+  text("ranking-context", `${startMonth} – ${endMonth} · 本币 · 月末收盘`);
+  if (monthly) {
+    text("first-month", startMonth);
+    text("last-month", compactMonth(months[last]));
+    text("cursor-month", endMonth);
+    slider.min = state.start;
+    slider.max = last;
+    slider.value = state.month;
+    slider.setAttribute("aria-valuetext", monthLabel(month));
+    slider.style.setProperty("--progress", `${100 * (state.month - state.start) / Math.max(1, last - state.start)}%`);
+  }
   renderMetrics(rows);
   renderChart(rows, selected);
-  renderDetail(selected);
-  renderTable(rows);
+  renderDetail(selected, period);
+  renderTable(rows, period, monthly);
 }
 
 function showPlayback() {
@@ -296,7 +345,7 @@ function togglePlayback() {
   showPlayback();
 }
 
-function exportCsv() {
+function monthlyCsvRows() {
   const rows = [["月份", "市场", "代表指数", "代码", "本币", "月末点位", "区间基准月份", "区间累计涨跌 (%)", "数据来源", "授权条款"]];
   const visible = visibleMarkets();
   for (let i = state.start; i <= last; i += 1) {
@@ -306,11 +355,28 @@ function exportCsv() {
       rows.push([months[i], market.name, market.index, market.code, market.currency, close, months[state.start], total.toFixed(4), attribution, licenseUrl]);
     }
   }
+  return rows;
+}
+
+function fiveYearCsvRows() {
+  const rows = [["排名", "市场", "代表指数", "代码", "本币", "基准月份", "截止月份", "累计涨跌 (%)", "基准月数据来源", "截止月数据来源"]];
+  for (const market of rankedMarkets(fiveYearPeriod)) {
+    const sourceUrls = market.sourceUrls || [sources[0].url, sources[0].url];
+    rows.push([market.rank, market.name, market.index, market.code, market.currency, fiveYear.start, fiveYear.end, market.total.toFixed(2), ...sourceUrls]);
+  }
+  return rows;
+}
+
+function exportCsv() {
+  const monthly = state.view === "monthly";
+  const rows = monthly ? monthlyCsvRows() : fiveYearCsvRows();
+  const start = monthly ? months[state.start] : fiveYear.start;
+  const end = monthly ? months[last] : fiveYear.end;
   const csv = rows.map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(",")).join("\r\n");
   const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = `global-markets-${state.region}-${months[state.start]}-${months[last]}.csv`;
+  link.download = `global-markets-${monthly ? "monthly" : "ranking"}-${state.region}-${start}-${end}.csv`;
   document.body.append(link);
   link.click();
   link.remove();
@@ -364,6 +430,18 @@ function drawGlobe() {
   }
 }
 
+function updateViewControls() {
+  const monthly = state.view === "monthly";
+  const middleEast = region.querySelector('option[value="middle-east"]');
+  middleEast.hidden = middleEast.disabled = monthly;
+  if (!visibleMarkets().length) state.region = region.value = "all";
+  for (const button of viewButtons) button.setAttribute("aria-pressed", String(button.dataset.view === state.view));
+  for (const heading of monthlyColumns) heading.hidden = !monthly;
+  byId("timeline").hidden = !monthly;
+  byId("period-controls").hidden = !monthly;
+  byId("download").title = monthly ? "导出所选地区和区间的月度数据" : "导出所选地区的五年累计涨跌";
+}
+
 function initialize() {
   buildRows();
   const snapshot = byId("snapshot-date");
@@ -371,17 +449,21 @@ function initialize() {
   snapshot.dateTime = months[last];
   text("methodology", methodology);
   const footer = byId("sources");
-  footer.append("数据来源　");
+  footer.append("月度回放来源　");
   sources.forEach(({ name, url }, index) => {
-    const link = document.createElement("a");
-    link.textContent = name;
-    link.href = url;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
     if (index > 0) footer.append(" · ");
-    footer.append(link);
+    footer.append(sourceLink(name, url));
   });
   footer.append(`　｜　快照整理于 ${updated}`);
+  for (const button of viewButtons) {
+    button.addEventListener("click", () => {
+      if (state.view === button.dataset.view) return;
+      pause();
+      state.view = button.dataset.view;
+      updateViewControls();
+      render();
+    });
+  }
   for (const button of periodButtons) {
     button.addEventListener("click", () => {
       pause();
@@ -396,7 +478,7 @@ function initialize() {
     state.month = Number(slider.value);
     render();
   });
-  byId("region").addEventListener("change", (event) => {
+  region.addEventListener("change", (event) => {
     state.region = event.target.value;
     if (!visibleMarkets().some(({ code }) => code === state.selected)) state.selected = null;
     render();
@@ -407,7 +489,6 @@ function initialize() {
     render();
   });
   playback.addEventListener("click", togglePlayback);
-  byId("download").title = "导出所选地区和区间的月度数据";
   byId("download").addEventListener("click", exportCsv);
   const navigation = [...document.querySelectorAll(".main-nav a")];
   function updateNavigation() {
@@ -421,6 +502,7 @@ function initialize() {
     drawGlobe();
   });
   resize.observe(chart);
+  updateViewControls();
   render();
   drawGlobe();
   requestAnimationFrame(() => requestAnimationFrame(() => chart.classList.add("animate")));
